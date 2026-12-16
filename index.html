@@ -55,6 +55,19 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 label.f{display:grid;gap:6px;font-size:14px;color:var(--dim);font-weight:500}
 select,input[type=date],input[type=time]{font-size:16px;min-height:50px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);width:100%}
+/* iOS Safari: поля даты/времени не вылезают за ширину и выровнены влево */
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;box-sizing:border-box;height:50px;line-height:46px;text-align:left;color:inherit;font-family:inherit}
+input::-webkit-date-and-time-value{text-align:left;margin:0}
+label.f{min-width:0;grid-template-rows:auto 1fr;align-items:end}
+.two>*{min-width:0}
+@media(max-width:700px){
+  header .wrap{gap:8px;padding:10px 16px 6px}
+  nav{order:3;width:100%;margin:0;flex-wrap:wrap;gap:8px}
+  nav a{flex:none;white-space:nowrap;opacity:1;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 14px;font-size:15px;font-weight:600}
+  .hero{padding-top:calc(150px + env(safe-area-inset-top,0px))}
+  .hero .plane{display:none}
+  .hero h1{font-size:32px;line-height:1.12}
+}
 select:focus,input:focus{border-color:var(--sky);outline:none}
 .kind{display:inline-block;margin-top:10px;font-size:14px;color:var(--dim)}
 .q{margin:18px 0 8px;font-weight:700;font-size:15px}
@@ -167,7 +180,7 @@ footer a{color:#fff}
           <label class="f">Откуда<select id="from"></select></label>
           <label class="f">Куда<select id="to"></select></label>
           <label class="f">Дата вылета<input type="date" id="date"></label>
-          <label class="f">Время вылета, местное<input type="time" id="time"></label>
+          <label class="f">Время (местное)<input type="time" id="time"></label>
         </div>
         <span class="kind" id="kind"></span>
         <div class="q">Брифинг до вылета</div><div class="seg" id="brief"></div>
