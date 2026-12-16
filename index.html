@@ -201,6 +201,10 @@ footer a{color:#fff}
 <section class="band tl" id="mine"><div class="wrap">
   <h2>Мои рейсы</h2>
   <div id="flights"></div>
+  <div class="acts" id="allcal" hidden style="margin-top:18px">
+    <button class="btn" type="button" id="calall">Все рейсы в календарь</button>
+  </div>
+  <p class="calhint" id="allhint" hidden style="color:inherit">Одной кнопкой: подъём и выход со звуковыми напоминаниями для каждого будущего рейса из списка.</p>
 </div></section>
 
 <section class="band" id="how"><div class="wrap">
@@ -404,6 +408,9 @@ function list(){
   $("flights").innerHTML=rows.length?`<table class="stack"><thead><tr><th>Маршрут</th><th>Вылет</th><th>Выход</th><th>Подъём</th><th></th></tr></thead><tbody>`+
     rows.map(([f,r,i])=>`<tr><td data-l="Маршрут"><b>${r.c[1]} → ${city(f.to)[1]}</b><br>${f.from} — ${f.to}</td><td data-l="Вылет">${day(r.dep,r.c)}, ${hm(r.dep,r.c)}</td><td data-l="Выход"><b>${hm(r.leave,r.c)}</b></td><td data-l="Подъём">${r.wake?hm(r.wake,r.c):"—"}</td><td><button type="button" data-o="${i}">Открыть</button><button type="button" class="x" data-x="${i}">Удалить</button></td></tr>`).join("")+`</tbody></table>`
     :`<p class="empty">Пока нет сохранённых рейсов. Посчитай рейс наверху и нажми «Сохранить рейс».</p>`;
+  const show=!window.claude&&rows.some(([,r])=>r.leave>now);
+  $("allcal").hidden=!show;$("allhint").hidden=!show;
+  if(show)$("calall").textContent=`Все рейсы в календарь (${rows.filter(([,r])=>r.leave>now).length})`;
 }
 
 document.addEventListener("click",e=>{
@@ -421,29 +428,36 @@ setInterval(draw,30000);
 const inClaude=!!window.claude;
 const icsT=ms=>new Date(ms).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
 const icsEsc=s=>String(s).replace(/[\\;,]/g,m=>"\\"+m).replace(/\n/g,"\\n");
-function ics(){
-  const r=compute(st),c=r.c,to=city(st.to),route=`${c[1]} → ${to[1]}`,uid=Date.now(),now=icsT(Date.now());
-  const ev=[];
-  const add=(name,start,mins,desc,alarms)=>ev.push(["BEGIN:VEVENT",`UID:vovremya-${uid}-${ev.length}@vovremya`,`DTSTAMP:${now}`,`DTSTART:${icsT(start)}`,`DTEND:${icsT(start+mins*M)}`,`SUMMARY:${icsEsc(name)}`,`DESCRIPTION:${icsEsc(desc)}`,
+/* события одного рейса; UID постоянный для рейса — повторное добавление обновляет, а не дублирует */
+function flightEvents(f,now){
+  const r=compute(f),c=r.c,to=city(f.to),route=`${c[1]} → ${to[1]}`,stamp=icsT(Date.now());
+  const key=`${c[1]}${to[1]}-${f.date}-${f.time.replace(":","")}`,ev=[];
+  const add=(id,name,start,mins,desc,alarms)=>ev.push(["BEGIN:VEVENT",`UID:vovremya-${key}-${id}@vovremya`,`DTSTAMP:${stamp}`,`DTSTART:${icsT(start)}`,`DTEND:${icsT(start+mins*M)}`,`SUMMARY:${icsEsc(name)}`,`DESCRIPTION:${icsEsc(desc)}`,
     ...alarms.map(a=>["BEGIN:VALARM","ACTION:DISPLAY",`DESCRIPTION:${icsEsc(name)}`,`TRIGGER:${a?"-PT"+a+"M":"PT0M"}`,"END:VALARM"].join("\r\n")),"END:VEVENT"].join("\r\n"));
-  const info=`Рейс ${st.from} — ${st.to}, вылет ${hm(r.dep,c)}, брифинг ${hm(r.bri,c)}, выходить ${hm(r.leave,c)}.`;
-  if(r.bed&&r.bed>Date.now())add("🌙 Пора спать",r.bed,10,info,[0]);
-  if(r.wake)add("⏰ Подъём — "+route,r.wake,10,info,[0]);
-  add("🏃 Выходить в аэропорт — "+route,r.leave,10,info,[15,0]);
-  add("📋 Брифинг — "+route,r.bri,30,info,[]);
-  add("✈️ Вылет "+route,r.dep,30,info,[]);
-  return["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Vovremya//RU","CALSCALE:GREGORIAN","METHOD:PUBLISH",...ev,"END:VCALENDAR"].join("\r\n");
+  const info=`Рейс ${f.from} — ${f.to}, ${dm(new Date(r.dep+off(c,r.dep)*H))}: вылет ${hm(r.dep,c)}, брифинг ${hm(r.bri,c)}, выходить ${hm(r.leave,c)}.`;
+  if(r.bed&&r.bed>now)add("bed","🌙 Пора спать",r.bed,10,info,[0]);
+  if(r.wake&&r.wake>now)add("wake","⏰ Подъём — "+route,r.wake,10,info,[0]);
+  add("leave","🏃 Выходить в аэропорт — "+route,r.leave,10,info,[15,0]);
+  add("brief","📋 Брифинг — "+route,r.bri,30,info,[]);
+  add("dep","✈️ Вылет "+route,r.dep,30,info,[]);
+  return ev;
+}
+const ics=flights=>["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Vovremya//RU","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:Вовремя",...flights.flatMap(f=>flightEvents(f,Date.now())),"END:VCALENDAR"].join("\r\n");
+function openIcs(data,name){
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){
+    location.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(data);
+  }else{
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/calendar"}));a.download=name;document.body.append(a);a.click();a.remove();
+  }
 }
 if(!inClaude){
   $("cal").hidden=false;$("calhint").hidden=false;
-  $("cal").addEventListener("click",()=>{
-    const data=ics(),name=`vovremya-${st.date}.ics`;
-    if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){
-      location.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(data);
-    }else{
-      const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/calendar"}));a.download=name;document.body.append(a);a.click();a.remove();
-    }
+  $("cal").addEventListener("click",()=>openIcs(ics([st]),`vovremya-${st.date}.ics`));
+  $("calall").addEventListener("click",()=>{
+    const now=Date.now(),fl=saved.filter(f=>compute(f).leave>now).sort((a,b)=>compute(a).dep-compute(b).dep);
+    if(fl.length)openIcs(ics(fl),"vovremya-vse-reysy.ics");
   });
+  list();
   if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 
