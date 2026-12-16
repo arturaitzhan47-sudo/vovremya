@@ -2,9 +2,17 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Когда выезжать в аэропорт</title>
 <meta name="claude:search" content="Сайт-калькулятор, который считает, когда выходить из дома в аэропорт к брифингу. Выбираешь города, дату и время вылета, брифинг, дорогу и время на сборы — и получаешь посадочный талон с временем подъёма, выхода и обратным отсчётом, а ниже — прогноз погоды в городе прилёта на дни поездки с советом, что взять. Рейсы сохраняются в список. Похоже на планировщик для экипажа или сервис «когда выезжать в аэропорт».">
+<meta name="theme-color" content="#0f4fa8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Вовремя">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -21,7 +29,7 @@ button,input,select{font:inherit;color:inherit}
 .band{padding:clamp(36px,5vw,80px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 
-header{position:absolute;inset:0 0 auto;z-index:3;color:#fff}
+header{position:absolute;inset:0 0 auto;z-index:3;color:#fff;padding-top:env(safe-area-inset-top,0px)}
 header .wrap{display:flex;align-items:center;gap:16px;padding:14px max(5vw,16px);flex-wrap:wrap}
 .logo{display:flex;gap:10px;align-items:center;font-weight:800;font-size:19px;text-decoration:none;color:#fff}
 .logo svg{width:30px;height:30px}
@@ -30,7 +38,8 @@ nav a{color:#fff;opacity:.85;text-decoration:none;padding:10px 12px;border-radiu
 nav a:hover{opacity:1;background:rgba(255,255,255,.14)}
 
 /* первый экран */
-.hero{position:relative;color:#fff;background:linear-gradient(180deg,#0f4fa8 0%,var(--sky) 45%,var(--sky2) 100%);padding-top:96px;overflow:hidden}
+.hero{position:relative;color:#fff;background:linear-gradient(180deg,#0f4fa8 0%,var(--sky) 45%,var(--sky2) 100%);padding-top:calc(96px + env(safe-area-inset-top,0px));overflow:hidden}
+.calhint{font-size:14px;opacity:.85;margin:10px 0 0;max-width:34em}
 .hero .cloud{position:absolute;border-radius:999px;background:#fff;opacity:.16}
 .hero .plane{position:absolute;right:6%;top:78px;width:min(220px,30vw);opacity:.9}
 .hero h1{font-size:clamp(34px,5vw,56px);max-width:13em}
@@ -166,8 +175,10 @@ footer a{color:#fff}
         <div class="pass" id="pass"></div>
         <div class="acts">
           <button class="btn" type="button" id="save">Сохранить рейс</button>
+          <button class="btn alt" type="button" id="cal" hidden>Добавить в календарь</button>
           <button class="btn alt" type="button" id="copy">Скопировать расписание</button>
         </div>
+        <p class="calhint" id="calhint" hidden>В календарь добавятся «Подъём» и «Выходить» со звуковым напоминанием — телефон разбудит сам, даже без интернета.</p>
       </div>
     </div>
   </div>
@@ -400,6 +411,36 @@ document.addEventListener("click",e=>{
 $("save").addEventListener("click",()=>{saved.push({...st});store();list();$("save").textContent="Сохранено ✓";setTimeout(()=>$("save").textContent="Сохранить рейс",1500);});
 $("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(text);$("copy").textContent="Скопировано ✓";}catch(e){$("copy").textContent="Не получилось";}setTimeout(()=>$("copy").textContent="Скопировать расписание",1500);});
 setInterval(draw,30000);
+
+/* календарь (.ics) с напоминаниями и офлайн-режим — только на своём сайте, не внутри Claude */
+const inClaude=!!window.claude;
+const icsT=ms=>new Date(ms).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+const icsEsc=s=>String(s).replace(/[\\;,]/g,m=>"\\"+m).replace(/\n/g,"\\n");
+function ics(){
+  const r=compute(st),c=r.c,to=city(st.to),route=`${c[1]} → ${to[1]}`,uid=Date.now(),now=icsT(Date.now());
+  const ev=[];
+  const add=(name,start,mins,desc,alarms)=>ev.push(["BEGIN:VEVENT",`UID:vovremya-${uid}-${ev.length}@vovremya`,`DTSTAMP:${now}`,`DTSTART:${icsT(start)}`,`DTEND:${icsT(start+mins*M)}`,`SUMMARY:${icsEsc(name)}`,`DESCRIPTION:${icsEsc(desc)}`,
+    ...alarms.map(a=>["BEGIN:VALARM","ACTION:DISPLAY",`DESCRIPTION:${icsEsc(name)}`,`TRIGGER:${a?"-PT"+a+"M":"PT0M"}`,"END:VALARM"].join("\r\n")),"END:VEVENT"].join("\r\n"));
+  const info=`Рейс ${st.from} — ${st.to}, вылет ${hm(r.dep,c)}, брифинг ${hm(r.bri,c)}, выходить ${hm(r.leave,c)}.`;
+  if(r.bed&&r.bed>Date.now())add("🌙 Пора спать",r.bed,10,info,[0]);
+  if(r.wake)add("⏰ Подъём — "+route,r.wake,10,info,[0]);
+  add("🏃 Выходить в аэропорт — "+route,r.leave,10,info,[15,0]);
+  add("📋 Брифинг — "+route,r.bri,30,info,[]);
+  add("✈️ Вылет "+route,r.dep,30,info,[]);
+  return["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Vovremya//RU","CALSCALE:GREGORIAN","METHOD:PUBLISH",...ev,"END:VCALENDAR"].join("\r\n");
+}
+if(!inClaude){
+  $("cal").hidden=false;$("calhint").hidden=false;
+  $("cal").addEventListener("click",()=>{
+    const data=ics(),name=`vovremya-${st.date}.ics`;
+    if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){
+      location.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(data);
+    }else{
+      const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/calendar"}));a.download=name;document.body.append(a);a.click();a.remove();
+    }
+  });
+  if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
 
 const h=window.claude&&window.claude.hot;
 h&&h.snapshot&&h.snapshot(()=>st);
