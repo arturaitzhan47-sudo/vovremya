@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Когда выезжать в аэропорт</title>
+<meta name="claude:search" content="Сайт-калькулятор, который считает, когда выходить из дома в аэропорт к брифингу. Выбираешь города, дату и время вылета, брифинг, дорогу и время на сборы — и получаешь посадочный талон с временем подъёма, выхода и обратным отсчётом, а ниже — прогноз погоды в городе прилёта на дни поездки с советом, что взять. Рейсы сохраняются в список. Похоже на планировщик для экипажа или сервис «когда выезжать в аэропорт».">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sky:#1d6fd6;--sky2:#5aa9f0;--bg:light-dark(#fff,#0d1520);--soft:light-dark(#f1f6fc,#142030);--ink:light-dark(#0c1622,#eaf1f8);--dim:light-dark(#5d6b7a,#93a3b5);--line:light-dark(#dce5ef,#24344a);--card:light-dark(#fff,#18263a);--hot:#ff6b4a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.05;font-weight:800}
+h2{font-size:clamp(28px,3.4vw,42px);margin-bottom:24px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.band{padding:clamp(36px,5vw,80px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+
+header{position:absolute;inset:0 0 auto;z-index:3;color:#fff}
+header .wrap{display:flex;align-items:center;gap:16px;padding:14px max(5vw,16px);flex-wrap:wrap}
+.logo{display:flex;gap:10px;align-items:center;font-weight:800;font-size:19px;text-decoration:none;color:#fff}
+.logo svg{width:30px;height:30px}
+nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#fff;opacity:.85;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:500}
+nav a:hover{opacity:1;background:rgba(255,255,255,.14)}
+
+/* первый экран */
+.hero{position:relative;color:#fff;background:linear-gradient(180deg,#0f4fa8 0%,var(--sky) 45%,var(--sky2) 100%);padding-top:96px;overflow:hidden}
+.hero .cloud{position:absolute;border-radius:999px;background:#fff;opacity:.16}
+.hero .plane{position:absolute;right:6%;top:78px;width:min(220px,30vw);opacity:.9}
+.hero h1{font-size:clamp(34px,5vw,56px);max-width:13em}
+.hero .lead{font-size:18px;opacity:.9;max-width:36em;margin:14px 0 32px}
+.grid{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:clamp(20px,3vw,40px);align-items:start;position:relative}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+.form{background:var(--card);color:var(--ink);border-radius:22px;padding:clamp(18px,2.6vw,28px);box-shadow:0 24px 50px rgba(6,30,70,.25)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+label.f{display:grid;gap:6px;font-size:14px;color:var(--dim);font-weight:500}
+select,input[type=date],input[type=time]{font-size:16px;min-height:50px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);width:100%}
+select:focus,input:focus{border-color:var(--sky);outline:none}
+.kind{display:inline-block;margin-top:10px;font-size:14px;color:var(--dim)}
+.q{margin:18px 0 8px;font-weight:700;font-size:15px}
+.q span{color:var(--dim);font-weight:400}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:none;cursor:pointer;font-weight:500}
+.seg button:hover{border-color:var(--sky)}
+.seg button.on{background:var(--sky);border-color:var(--sky);color:#fff}
+
+/* посадочный талон */
+.pass{display:grid;grid-template-columns:minmax(0,1fr) 150px;background:var(--card);color:var(--ink);border-radius:22px;box-shadow:0 24px 50px rgba(6,30,70,.3);overflow:hidden}
+.pass .main{padding:clamp(18px,2.6vw,28px)}
+.pass .stub{border-left:3px dashed var(--line);padding:24px 18px;display:flex;flex-direction:column;gap:14px;background:var(--soft);position:relative}
+.pass .stub::before,.pass .stub::after{content:"";position:absolute;left:-14px;width:24px;height:24px;border-radius:50%;background:var(--sky)}
+.pass .stub::before{top:-12px;background:#1a66cc}.pass .stub::after{bottom:-12px;background:#4f9fea}
+.route{display:flex;align-items:center;gap:12px}
+.route b{font-size:clamp(34px,4.4vw,48px);font-weight:800;letter-spacing:-.01em}
+.route svg{flex:1;height:22px;color:var(--dim)}
+.cities{display:flex;justify-content:space-between;color:var(--dim);font-size:14px;margin-top:-2px}
+.leave{margin:20px 0 4px;color:var(--dim);font-weight:500}
+.leave strong{display:block;font-size:clamp(54px,8vw,88px);line-height:.95;color:var(--ink);font-weight:800}
+.leave em{font-style:normal;color:var(--hot);font-weight:700}
+.rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:14px;margin-top:20px;padding-top:18px;border-top:2px solid var(--line)}
+.rows div{font-size:14px;color:var(--dim)}
+.rows b{display:block;font-size:22px;color:var(--ink)}
+.stub small{display:block;color:var(--dim);font-size:13px}
+.stub b{font-size:18px}
+.bars{display:flex;gap:2px;height:46px;margin-top:auto}
+.bars i{flex:1;background:var(--ink);opacity:.85}
+.extra{margin:16px 0 0;font-size:15px;color:var(--dim)}
+.extra p{margin:4px 0}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:48px;padding:0 20px;border-radius:999px;border:0;font-weight:700;cursor:pointer;background:var(--hot);color:#fff}
+.btn.alt{background:rgba(255,255,255,.18);color:#fff;border:2px solid rgba(255,255,255,.5)}
+@media(max-width:560px){.pass{grid-template-columns:minmax(0,1fr)}.pass .stub{border-left:0;border-top:3px dashed var(--line);flex-direction:row;flex-wrap:wrap}.pass .stub::before,.pass .stub::after{display:none}.bars{display:none}}
+
+/* шкала */
+.tl{background:var(--soft)}
+.track{position:relative;height:120px;margin:10px 0 0}
+.track .base{position:absolute;left:0;right:0;top:58px;height:6px;border-radius:3px;background:var(--line)}
+.track .go{position:absolute;top:58px;height:6px;border-radius:3px;background:var(--sky)}
+.track .pt{position:absolute;top:50px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:var(--bg);border:5px solid var(--sky)}
+.track .pt.h{border-color:var(--hot)}
+.track .lb{position:absolute;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:14px;color:var(--dim)}
+.track .lb b{display:block;font-size:20px;color:var(--ink)}
+.track .u{top:0}.track .d{top:80px}
+.track .now{position:absolute;top:40px;height:42px;width:3px;margin-left:-1px;background:var(--hot);border-radius:2px}
+.cd{font-size:clamp(20px,2.4vw,26px);font-weight:700;margin:0 0 10px}
+.cd span{color:var(--sky)}.cd.late span{color:var(--hot)}
+
+/* погода */
+.wsub{color:var(--dim);margin:-12px 0 20px}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.day{background:var(--soft);border-radius:18px;padding:14px 16px;display:grid;gap:2px}
+.day.dep{background:var(--sky);color:#fff}
+.day.dep small,.day.dep span{color:#e3f0ff}
+.day small{color:var(--dim);font-size:13px}
+.day b{font-size:30px;font-weight:800;line-height:1.1}
+.day b i{font-style:normal;font-size:18px;font-weight:500;opacity:.7}
+.day span{font-size:14px;color:var(--dim)}
+.day svg{width:36px;height:36px}
+.wadv{margin:18px 0 0;font-size:17px;max-width:60em}
+.wadv b{color:var(--hot)}
+.wsrc{font-size:13px;color:var(--dim);margin-top:8px}
+.wsrc a{color:var(--sky)}
+.wbtn{min-height:48px;padding:0 20px;border-radius:999px;border:0;background:var(--sky);color:#fff;font-weight:700;cursor:pointer}
+
+/* мои рейсы */
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:14px;color:var(--dim);font-weight:500;padding:10px 12px 10px 0;border-bottom:2px solid var(--line)}
+td{padding:14px 12px 14px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+td b{font-size:18px}
+td button{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid var(--line);background:none;cursor:pointer;font-weight:500;margin-right:6px}
+td button.x{color:var(--hot)}
+.empty{color:var(--dim);padding:20px 0}
+
+/* как считаем */
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.how div{border-top:4px solid var(--sky);padding-top:16px}
+.how div:last-child{border-color:var(--hot)}
+.how h3{font-size:20px;margin-bottom:8px}
+.how p{margin:0;color:var(--dim)}
+@media(max-width:860px){.how{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:460px){.how{grid-template-columns:minmax(0,1fr)}}
+.note{color:var(--dim);font-size:14px;margin-top:28px;max-width:60em}
+footer{background:#0f4fa8;color:#fff}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer a{color:#fff}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--dim)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="#top"><svg viewBox="0 0 24 24" fill="#fff"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>Вовремя</a>
+  <nav><a href="#timeline">Шкала</a><a href="#weather">Погода</a><a href="#mine">Мои рейсы</a><a href="#how">Как считаем</a></nav>
+</div></header>
+
+<section class="band hero" id="top">
+  <div class="cloud" style="width:340px;height:70px;left:-60px;top:140px"></div>
+  <div class="cloud" style="width:220px;height:50px;left:38%;top:90px"></div>
+  <div class="cloud" style="width:420px;height:90px;right:-120px;bottom:60px"></div>
+  <svg class="plane" viewBox="0 0 200 80" aria-hidden="true"><path d="M8 46c30-4 120-14 160-14 14 0 26 4 26 9s-12 8-26 8l-52 1-36 26h-16l20-26-46 1-14 12h-10l8-17z" fill="#fff"/><path d="M96 33l-28-25h14l40 24z" fill="#fff" opacity=".85"/><circle cx="150" cy="40" r="2" fill="#1d6fd6"/><circle cx="140" cy="40" r="2" fill="#1d6fd6"/><circle cx="130" cy="40" r="2" fill="#1d6fd6"/></svg>
+  <div class="wrap">
+    <h1>Во сколько выходить, чтобы успеть на брифинг</h1>
+    <p class="lead">Укажи рейс — посчитаю подъём, выход и время в пути с учётом часовых поясов.</p>
+    <div class="grid">
+      <div class="form">
+        <div class="two">
+          <label class="f">Откуда<select id="from"></select></label>
+          <label class="f">Куда<select id="to"></select></label>
+          <label class="f">Дата вылета<input type="date" id="date"></label>
+          <label class="f">Время вылета, местное<input type="time" id="time"></label>
+        </div>
+        <span class="kind" id="kind"></span>
+        <div class="q">Брифинг до вылета</div><div class="seg" id="brief"></div>
+        <div class="q">Дорога до аэропорта</div><div class="seg" id="road"></div>
+        <div class="q">Будить до выхода</div><div class="seg" id="wake"></div>
+        <div class="q">Поездка <span>— посчитаю день возвращения</span></div><div class="seg" id="trip"></div>
+      </div>
+      <div>
+        <div class="pass" id="pass"></div>
+        <div class="acts">
+          <button class="btn" type="button" id="save">Сохранить рейс</button>
+          <button class="btn alt" type="button" id="copy">Скопировать расписание</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band tl" id="timeline"><div class="wrap">
+  <h2>Шкала дня вылета</h2>
+  <p class="cd" id="cd"></p>
+  <div class="track" id="track"></div>
+</div></section>
+
+<section class="band" id="weather"><div class="wrap">
+  <h2 id="wTitle">Погода</h2>
+  <p class="wsub" id="wSub"></p>
+  <div class="days" id="days"></div>
+  <p class="wadv" id="wAdv"></p>
+  <div class="wsrc" id="wSrc"></div>
+</div></section>
+
+<section class="band tl" id="mine"><div class="wrap">
+  <h2>Мои рейсы</h2>
+  <div id="flights"></div>
+</div></section>
+
+<section class="band" id="how"><div class="wrap">
+  <h2>Как считаем</h2>
+  <div class="how">
+    <div><h3>Вылет</h3><p>Время вылета берём местное, по часовому поясу города вылета — летнее время Европы и Египта учтено.</p></div>
+    <div><h3>Брифинг</h3><p>Внутренние рейсы — за 1:30, международные — за 2:00. Можно выбрать своё.</p></div>
+    <div><h3>Дорога</h3><p>От брифинга отнимаем время в пути — это и есть момент выхода из дома.</p></div>
+    <div><h3>Подъём и сон</h3><p>Подъём — за выбранное время до выхода. Если он ночью или рано утром, советуем лечь за 8 часов.</p></div>
+  </div>
+  <p class="note">Рейсы хранятся только в этом браузере. Погода — прогноз Open-Meteo на 16 дней вперёд. Напоминания и пробки присылает Telegram-бот.</p>
+</div></section>
+
+<footer class="band"><div class="wrap"><span>© 2026 Вовремя — учебный сайт</span><a href="#top">Наверх ↑</a></div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const C=[["Астана","NQZ",5],["Алматы","ALA",5],["Шымкент","CIT",5],["Актобе","AKX",5],["Актау","SCO",5],["Атырау","GUW",5],["Тараз","DMB",5],["Уральск","URA",5],["Туркестан","HSA",5],["Кызылорда","KZO",5],["Усть-Каменогорск","UKK",5],["Караганда","KGF",5],["Павлодар","PWQ",5],["Костанай","KSN",5],["Петропавловск","PPK",5],["Семей","PLX",5],["Кокшетау","KOV",5],["Жезказган","DZN",5],
+["Москва","VKO",3],["Санкт-Петербург","LED",3],["Казань","KZN",3],["Сочи","AER",3],["Минск","MSQ",3],["Новосибирск","OVB",7],["Стамбул","IST",3],["Анталья","AYT",3],["Дубай","DXB",4],["Абу-Даби","AUH",4],["Тбилиси","TBS",4],["Батуми","BUS",4],["Кутаиси","KUT",4],["Ереван","EVN",4],["Баку","GYD",4],["Бишкек","FRU",6],["Ташкент","TAS",5],["Самарканд","SKD",5],["Душанбе","DYU",5],
+["Шарм-эш-Шейх","SSH",2,"eg"],["Хургада","HRG",2,"eg"],["Каир","CAI",2,"eg"],["Пекин","PEK",8],["Шанхай","PVG",8],["Гуанчжоу","CAN",8],["Урумчи","URC",8],["Санья","SYX",8],["Сеул","ICN",9],["Бангкок","BKK",7],["Пхукет","HKT",7],["Нячанг","CXR",7],["Мальдивы","MLE",5],["Гоа","GOI",5.5],["Дели","DEL",5.5],
+["Прага","PRG",1,"eu"],["Белград","BEG",1,"eu"],["Будапешт","BUD",1,"eu"],["Вена","VIE",1,"eu"],["Франкфурт","FRA",1,"eu"],["Милан","MXP",1,"eu"]];
+const KZN=18,city=n=>C.find(c=>c[0]===n),isKZ=n=>C.findIndex(c=>c[0]===n)<KZN;
+const WD=["вс","пн","вт","ср","чт","пт","сб"],H=36e5,M=6e4;
+
+const lastDow=(y,m,d)=>{const t=new Date(Date.UTC(y,m+1,0));t.setUTCDate(t.getUTCDate()-((t.getUTCDay()-d+7)%7));return t.getTime();};
+function off(c,ms){
+  const base=c[2],rule=c[3];if(!rule)return base;
+  const y=new Date(ms).getUTCFullYear();
+  const[a,b]=rule==="eu"?[lastDow(y,2,0)+H,lastDow(y,9,0)+H]:[lastDow(y,3,5)-2*H,lastDow(y,9,4)+21*H];
+  return base+(ms>=a&&ms<b?1:0);
+}
+const loc=(ms,c)=>new Date(ms+off(c,ms)*H);
+const p2=n=>String(n).padStart(2,"0");
+const hm=(ms,c)=>{const d=loc(ms,c);return p2(d.getUTCHours())+":"+p2(d.getUTCMinutes());};
+const dm=d=>`${p2(d.getUTCDate())}.${p2(d.getUTCMonth()+1)}, ${WD[d.getUTCDay()]}`;
+function day(ms,c){
+  const d=loc(ms,c),n=loc(Date.now(),c);
+  const diff=Math.round((Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()))/864e5);
+  return["вчера","сегодня","завтра","послезавтра"][diff+1]||dm(d);
+}
+const dur=m=>{const h=Math.floor(m/60),r=m%60;return h?(r?`${h} ч ${r} мин`:`${h} ч`):`${r} мин`;};
+const tz=o=>"UTC+"+(o%1?Math.floor(o)+":30":o);
+function toUTC(c,date,time){
+  const[y,m,d]=date.split("-").map(Number),[h,mi]=time.split(":").map(Number),naive=Date.UTC(y,m-1,d,h,mi);
+  return naive-off(c,naive-off(c,naive)*H)*H;
+}
+
+const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;};
+let st={from:"Астана",to:"Алматы",date:tomorrow(),time:"07:40",brief:null,road:40,wake:180,trip:null};
+let saved=[];try{saved=JSON.parse(localStorage.getItem("vyezd.flights")||"[]");}catch(e){}
+const store=()=>{try{localStorage.setItem("vyezd.flights",JSON.stringify(saved));}catch(e){}};
+
+const opts=C.map(c=>`<option value="${c[0]}">${c[0]} (${c[1]})</option>`).join("");
+$("from").innerHTML=opts;$("to").innerHTML=opts;
+const sets={brief:[30,60,75,90,105,120,150],road:[20,30,40,45,60,90],wake:[0,30,60,90,120,150,180],trip:[0,1,2,3,5,7,10,14]};
+const lab={brief:dur,road:dur,wake:m=>m?dur(m):"не будить",trip:d=>d?d+" дн.":"оборот"};
+const briefOf=f=>f.brief??(isKZ(f.from)&&isKZ(f.to)?90:120);
+
+function compute(f){
+  const c=city(f.from),dep=toUTC(c,f.date,f.time),brief=briefOf(f);
+  const bri=dep-brief*M,leave=bri-f.road*M,wake=f.wake?leave-f.wake*M:null;
+  let bed=null;if(wake){const w=loc(wake,c).getUTCHours();if(w<10||w>=22)bed=wake-8*H;}
+  return{c,dep,brief,bri,leave,wake,bed};
+}
+
+const bars=Array.from({length:22},(_,i)=>`<i style="flex:${[1,2,1,3,1,1,2][i%7]}"></i>`).join("");
+let text="";
+function draw(){
+  ["from","to","date","time"].forEach(k=>$(k).value=st[k]);
+  const dom=isKZ(st.from)&&isKZ(st.to);
+  $("kind").textContent=dom?"Внутренний рейс":"Международный рейс";
+  for(const k in sets)$(k).innerHTML=sets[k].map(v=>`<button type="button" data-k="${k}" data-v="${v}" class="${(k==="brief"?briefOf(st):st[k])===v?"on":""}" aria-pressed="${(k==="brief"?briefOf(st):st[k])===v}">${lab[k](v)}</button>`).join("");
+  if(!st.date||!st.time){$("pass").innerHTML=`<div class="main"><p>Укажи дату и время вылета.</p></div>`;return;}
+  const r=compute(st),c=r.c,to=city(st.to),o=off(c,r.dep);
+  const extra=[];
+  if(o!==5){const a=city("Астана");extra.push(`Время местное, ${tz(o)}. По Астане: ${r.wake?"подъём "+hm(r.wake,a)+", ":""}выход ${hm(r.leave,a)}.`);}
+  if(st.trip!=null){const b=loc(r.dep,c);b.setUTCDate(b.getUTCDate()+st.trip);extra.push(st.trip?`Возвращение — ${dm(b)}, через ${st.trip} ${st.trip===1?"день":st.trip<5?"дня":"дней"}.`:"Оборот — домой в тот же день.");}
+  if(r.bed)extra.push(`Лечь спать: ${day(r.bed,c)} до ${hm(r.bed,c)}.`);
+  $("pass").innerHTML=`<div class="main">
+    <div class="route"><b>${c[1]}</b><svg viewBox="0 0 100 22" preserveAspectRatio="none"><path d="M0 11h88" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/><path d="M100 11l-10-6v12z" fill="currentColor"/></svg><b>${to[1]}</b></div>
+    <div class="cities"><span>${st.from}</span><span>${st.to}</span></div>
+    <div class="leave">Выходить из дома ${day(r.leave,c)}<strong>${hm(r.leave,c)}</strong>${r.leave<Date.now()?"<em>Уже пора выходить!</em>":""}</div>
+    <div class="rows">
+      ${r.wake?`<div>Подъём<b>${hm(r.wake,c)}</b></div>`:""}
+      <div>Брифинг<b>${hm(r.bri,c)}</b></div>
+      <div>Вылет<b>${hm(r.dep,c)}</b></div>
+      <div>В пути<b>${dur(st.road)}</b></div>
+    </div>
+    ${extra.length?`<div class="extra">${extra.map(x=>`<p>${x}</p>`).join("")}</div>`:""}
+  </div>
+  <div class="stub">
+    <div><small>Дата</small><b>${dm(loc(r.dep,c))}</b></div>
+    <div><small>Рейс</small><b>${dom?"Внутр.":"Междунар."}</b></div>
+    <div><small>Брифинг за</small><b>${dur(r.brief)}</b></div>
+    <div class="bars" aria-hidden="true">${bars}</div>
+  </div>`;
+  text=[`${st.from} → ${st.to}, вылет ${day(r.dep,c)} в ${hm(r.dep,c)}`,r.bed&&`Лечь спать до ${hm(r.bed,c)}`,r.wake&&`Подъём ${hm(r.wake,c)}`,`Выходить ${hm(r.leave,c)}`,`Брифинг ${hm(r.bri,c)}`,...extra.filter(x=>!x.startsWith("Лечь"))].filter(Boolean).join("\n");
+
+  const m=Math.round((r.leave-Date.now())/M);
+  $("cd").className="cd"+(m<0?" late":"");
+  $("cd").innerHTML=m<0?`Выходить надо было в ${hm(r.leave,c)} — <span>уже пора</span>`:`До выхода из дома: <span>${m>=1440?Math.floor(m/1440)+" д "+dur(m%1440):dur(m)}</span>`;
+  const pts=[r.wake&&["Подъём",r.wake],["Выход",r.leave,1],["Брифинг",r.bri],["Вылет",r.dep]].filter(Boolean);
+  const a=pts[0][1],b=r.dep,pc=ms=>Math.max(0,Math.min(100,(ms-a)/(b-a)*100)),now=Date.now();
+  $("track").innerHTML=`<div class="base"></div><div class="go" style="left:${pc(r.leave)}%;right:0"></div>`+
+    pts.map(([n,ms,hot],i)=>`<div class="pt ${hot?"h":""}" style="left:${pc(ms)}%"></div><div class="lb ${i%2?"d":"u"}" style="left:${Math.min(94,Math.max(6,pc(ms)))}%"><b>${hm(ms,c)}</b>${n}</div>`).join("")+
+    (now>a&&now<b?`<div class="now" style="left:${pc(now)}%" title="Сейчас"></div>`:"");
+  weather();
+}
+
+/* погода в городе прилёта: Open-Meteo, запасной путь — поиск Claude */
+const GEO={"Астана":[51.17,71.43],"Алматы":[43.24,76.89],"Шымкент":[42.32,69.59],"Актобе":[50.28,57.17],"Актау":[43.65,51.17],"Атырау":[47.11,51.88],"Тараз":[42.9,71.37],"Уральск":[51.23,51.37],"Туркестан":[43.3,68.27],"Кызылорда":[44.85,65.51],"Усть-Каменогорск":[49.95,82.61],"Караганда":[49.8,73.1],"Павлодар":[52.29,76.97],"Костанай":[53.21,63.62],"Петропавловск":[54.87,69.14],"Семей":[50.41,80.25],"Кокшетау":[53.28,69.39],"Жезказган":[47.78,67.71],
+"Москва":[55.75,37.62],"Санкт-Петербург":[59.94,30.31],"Казань":[55.79,49.12],"Сочи":[43.6,39.73],"Минск":[53.9,27.56],"Новосибирск":[55.03,82.92],"Стамбул":[41.01,28.98],"Анталья":[36.9,30.7],"Дубай":[25.2,55.27],"Абу-Даби":[24.45,54.38],"Тбилиси":[41.72,44.79],"Батуми":[41.64,41.64],"Кутаиси":[42.27,42.7],"Ереван":[40.18,44.51],"Баку":[40.41,49.87],"Бишкек":[42.87,74.59],"Ташкент":[41.3,69.24],"Самарканд":[39.65,66.96],"Душанбе":[38.56,68.79],
+"Шарм-эш-Шейх":[27.92,34.33],"Хургада":[27.26,33.81],"Каир":[30.04,31.24],"Пекин":[39.9,116.4],"Шанхай":[31.23,121.47],"Гуанчжоу":[23.13,113.26],"Урумчи":[43.83,87.62],"Санья":[18.25,109.51],"Сеул":[37.57,126.98],"Бангкок":[13.76,100.5],"Пхукет":[7.88,98.39],"Нячанг":[12.24,109.19],"Мальдивы":[4.18,73.51],"Гоа":[15.3,74.12],"Дели":[28.61,77.21],
+"Прага":[50.08,14.44],"Белград":[44.79,20.45],"Будапешт":[47.5,19.04],"Вена":[48.21,16.37],"Франкфурт":[50.11,8.68],"Милан":[45.46,9.19]};
+const ICON={
+  sun:'<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="8" fill="#ffb020"/><g stroke="#ffb020" stroke-width="3" stroke-linecap="round"><path d="M18 2v5M18 29v5M2 18h5M29 18h5M6.7 6.7l3.5 3.5M25.8 25.8l3.5 3.5M6.7 29.3l3.5-3.5M25.8 10.2l3.5-3.5"/></g></svg>',
+  part:'<svg viewBox="0 0 36 36"><circle cx="13" cy="13" r="7" fill="#ffb020"/><path d="M12 30a7 7 0 0 1 1-14 9 9 0 0 1 17 3 5.5 5.5 0 0 1-1 11z" fill="#c9d6e3"/></svg>',
+  cloud:'<svg viewBox="0 0 36 36"><path d="M10 29a8 8 0 0 1 1-16 10 10 0 0 1 19 4 6 6 0 0 1-1 12z" fill="#a9b7c6"/></svg>',
+  rain:'<svg viewBox="0 0 36 36"><path d="M10 23a7 7 0 0 1 1-14 9 9 0 0 1 17 3 5.5 5.5 0 0 1-1 11z" fill="#a9b7c6"/><path d="M12 27l-2 5M19 27l-2 5M26 27l-2 5" stroke="#3a8ee6" stroke-width="3" stroke-linecap="round"/></svg>',
+  snow:'<svg viewBox="0 0 36 36"><path d="M10 23a7 7 0 0 1 1-14 9 9 0 0 1 17 3 5.5 5.5 0 0 1-1 11z" fill="#a9b7c6"/><g fill="#7fb6ef"><circle cx="11" cy="29" r="2.2"/><circle cx="18" cy="32" r="2.2"/><circle cx="25" cy="29" r="2.2"/></g></svg>',
+  storm:'<svg viewBox="0 0 36 36"><path d="M10 23a7 7 0 0 1 1-14 9 9 0 0 1 17 3 5.5 5.5 0 0 1-1 11z" fill="#8795a5"/><path d="M19 23l-5 7h5l-3 6 8-9h-5l3-4z" fill="#ffb020"/></svg>',
+  fog:'<svg viewBox="0 0 36 36"><g stroke="#a9b7c6" stroke-width="3.5" stroke-linecap="round"><path d="M5 12h26M8 19h22M5 26h26"/></g></svg>'};
+function wmo(c){
+  if(c===0)return["sun","ясно"];if(c<=2)return["part","переменная облачность"];if(c===3)return["cloud","пасмурно"];
+  if(c<=48)return["fog","туман"];if(c<=57)return["rain","морось"];if(c<=67)return["rain","дождь"];
+  if(c<=77)return["snow","снег"];if(c<=82)return["rain","ливень"];if(c<=86)return["snow","снегопад"];return["storm","гроза"];
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso=d=>`${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())}`;
+let wKey="",wSeq=0;
+
+function wRange(){
+  const r=compute(st),d0=loc(r.dep,r.c),n=st.trip==null?3:Math.min(st.trip+1,14),days=[];
+  for(let i=0;i<n;i++){const d=new Date(Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth(),d0.getUTCDate()+i));days.push(iso(d));}
+  return days;
+}
+function wShow(list,src){
+  /* list: [{date,max,min,icon,text,rain}] */
+  const dep=wRange()[0];
+  $("days").innerHTML=list.map(x=>{const d=new Date(x.date+"T00:00:00Z");
+    return`<div class="day ${x.date===dep?"dep":""}"><small>${x.date===dep?"день вылета":esc(dm(d))}</small>${ICON[x.icon]||ICON.cloud}<b>${Math.round(x.max)}°<i> / ${Math.round(x.min)}°</i></b><span>${esc(x.text)}${x.rain!=null&&x.rain>=30?`, осадки ${Math.round(x.rain)}%`:""}</span></div>`;}).join("");
+  const mx=Math.max(...list.map(x=>x.max)),mn=Math.min(...list.map(x=>x.min)),take=[];
+  if(list.some(x=>x.icon==="rain"||x.icon==="storm"||(x.rain||0)>=50))take.push("зонт или дождевик");
+  if(list.some(x=>x.icon==="snow"))take.push("непромокаемую обувь");
+  if(mn<=-10)take.push("пуховик, шапку и перчатки");else if(mn<=0)take.push("тёплую куртку и шапку");else if(mn<12)take.push("куртку или кофту на вечер");
+  if(mx>=28)take.push("лёгкую одежду, очки и крем от солнца");
+  $("wAdv").innerHTML=take.length?`<b>Взять с собой:</b> ${take.join(", ")}.`:"Погода спокойная — ничего особенного брать не нужно.";
+  $("wSrc").innerHTML=src||"Прогноз: Open-Meteo.";
+}
+function wMsg(t,btn){$("days").innerHTML="";$("wAdv").textContent=t;$("wSrc").innerHTML="";if(btn)$("wSrc").append(btn);}
+
+async function weather(force){
+  if(!st.date||!st.time)return;
+  const days=wRange(),key=st.to+days[0]+days.length;
+  if(key===wKey&&!force)return;wKey=key;const seq=++wSeq;
+  $("wTitle").textContent="Погода: "+st.to;
+  $("wSub").textContent=days.length>1?`С дня вылета на ${days.length} ${days.length<5?"дня":"дней"}${st.trip==null?" — выбери длину поездки, чтобы увидеть весь срок":""}.`:"В день вылета.";
+  const today=new Date(),lim=new Date(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()+15));
+  if(days[0]>iso(lim)){wMsg("Прогноз появится за 16 дней до вылета.");return;}
+  const last=days.filter(d=>d<=iso(lim)).pop(),g=GEO[st.to];
+  wMsg("Загружаю прогноз…");
+  try{
+    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),6000);
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${g[0]}&longitude=${g[1]}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=${days[0]}&end_date=${last}`;
+    const j=await (await fetch(u,{signal:ctl.signal})).json();clearTimeout(t);
+    if(seq!==wSeq)return;
+    const dl=j.daily;if(!dl||!dl.time)throw 0;
+    wShow(dl.time.map((d,i)=>{const[ic,tx]=wmo(dl.weather_code[i]);return{date:d,max:dl.temperature_2m_max[i],min:dl.temperature_2m_min[i],icon:ic,text:tx,rain:dl.precipitation_probability_max?.[i]};}));
+  }catch(e){
+    if(seq!==wSeq)return;
+    const sample=window.claude&&window.claude.use?await window.claude.use("sample").catch(()=>null):null;
+    if(seq!==wSeq)return;
+    if(!sample){wMsg("Прогноз сейчас не загрузился. Попробуй позже.");return;}
+    const b=document.createElement("button");b.type="button";b.className="wbtn";b.textContent="Узнать погоду через поиск";
+    b.onclick=()=>wSearch(days,last,seq,sample);
+    wMsg("Здесь прогноз напрямую не грузится — можно спросить поиск Claude.",b);
+  }
+}
+async function wSearch(days,last,seq,sample){
+  wMsg("Ищу прогноз…");
+  try{
+    const city=st.to;
+    const ans=await sample.json(`Найди прогноз погоды для города ${city} на даты с ${days[0]} по ${last} включительно. Ответь только JSON: {"days":[{"date":"YYYY-MM-DD","max":число °C,"min":число °C,"kind":"sun|part|cloud|rain|snow|storm|fog","text":"2-3 слова по-русски","rain":вероятность осадков в % или null}],"sources":[{"title":"...","url":"https://..."}]}. Если на какой-то день прогноза нет — пропусти его.`,{webSearch:true,modelTier:"quick"});
+    if(seq!==wSeq)return;
+    const list=(ans&&Array.isArray(ans.days)?ans.days:[]).filter(x=>x&&typeof x.max==="number"&&typeof x.min==="number").map(x=>({date:String(x.date),max:x.max,min:x.min,icon:ICON[x.kind]?x.kind:"cloud",text:String(x.text||""),rain:typeof x.rain==="number"?x.rain:null}));
+    if(!list.length)throw 0;
+    const src=(ans.sources||[]).filter(s=>s&&/^https?:\/\//.test(s.url)).slice(0,3).map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a>`).join(", ");
+    wShow(list,"Прогноз найден поиском"+(src?": "+src:"")+".");
+  }catch(e){if(seq===wSeq)wMsg(e&&e.code==="rate_limited"?"Слишком много запросов — попробуй через минуту.":"Не получилось найти прогноз.");}
+}
+
+function list(){
+  const now=Date.now();
+  const rows=saved.map((f,i)=>[f,compute(f),i]).filter(([,r])=>r.dep>now-H).sort((x,y)=>x[1].dep-y[1].dep);
+  $("flights").innerHTML=rows.length?`<table class="stack"><thead><tr><th>Маршрут</th><th>Вылет</th><th>Выход</th><th>Подъём</th><th></th></tr></thead><tbody>`+
+    rows.map(([f,r,i])=>`<tr><td data-l="Маршрут"><b>${r.c[1]} → ${city(f.to)[1]}</b><br>${f.from} — ${f.to}</td><td data-l="Вылет">${day(r.dep,r.c)}, ${hm(r.dep,r.c)}</td><td data-l="Выход"><b>${hm(r.leave,r.c)}</b></td><td data-l="Подъём">${r.wake?hm(r.wake,r.c):"—"}</td><td><button type="button" data-o="${i}">Открыть</button><button type="button" class="x" data-x="${i}">Удалить</button></td></tr>`).join("")+`</tbody></table>`
+    :`<p class="empty">Пока нет сохранённых рейсов. Посчитай рейс наверху и нажми «Сохранить рейс».</p>`;
+}
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.k){const k=b.dataset.k,v=+b.dataset.v;st[k]=(k==="trip"&&st.trip===v)?null:v;draw();}
+  if(b.dataset.o!=null){st={...saved[b.dataset.o]};draw();scrollTo({top:0,behavior:"smooth"});}
+  if(b.dataset.x!=null){saved.splice(+b.dataset.x,1);store();list();}
+});
+["from","to","date","time"].forEach(k=>$(k).addEventListener("input",e=>{st[k]=e.target.value;if(k==="from"||k==="to")st.brief=null;draw();}));
+$("save").addEventListener("click",()=>{saved.push({...st});store();list();$("save").textContent="Сохранено ✓";setTimeout(()=>$("save").textContent="Сохранить рейс",1500);});
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(text);$("copy").textContent="Скопировано ✓";}catch(e){$("copy").textContent="Не получилось";}setTimeout(()=>$("copy").textContent="Скопировать расписание",1500);});
+setInterval(draw,30000);
+
+const h=window.claude&&window.claude.hot;
+h&&h.snapshot&&h.snapshot(()=>st);
+const start=d=>{if(d&&d.from)st=d;draw();list();};
+h&&h.ready?h.ready(start):start(h&&h.data);
+}
+</script>
+</body>
+</html>
