@@ -237,7 +237,7 @@ footer a{color:#fff}
       <p>Нажала кнопку — в «Часах» появился будильник на нужное время. Ставь <b>накануне</b> рейса: будильник знает только время, без даты.</p>
       <ol>
         <li>Открой приложение <b>«Команды»</b> → вкладка «Команды» → <b>«+»</b> вверху.</li>
-        <li>Нажми на название сверху → «Переименовать» → напиши ровно <b>Вовремя</b>.</li>
+        <li>Нажми на название сверху → «Переименовать» → напиши ровно <b>vovremya</b> (латиницей, маленькими буквами).</li>
         <li>В поиске действий найди <b>«Добавить будильник»</b> (раздел «Часы») и добавь.</li>
         <li>В действии нажми на время → выбери <b>«Входные данные команды»</b>.</li>
         <li>Если команда попросит, разреши получать текст: «Получать: Текст». Подпись будильника можно написать <b>Вовремя ✈️</b>.</li>
@@ -448,10 +448,10 @@ function draw(){
   alarmBtns();
 }
 
-/* будильник через «Команды»: shortcuts://run-shortcut?name=Вовремя&input=text&text=06:45 */
+/* будильник через «Команды»: shortcuts://run-shortcut?name=vovremya&input=text&text=06:45 */
 function alarmBtns(){
   if(window.claude)return;
-  const r=compute(st),c=r.c,link=ms=>"shortcuts://run-shortcut?name="+encodeURIComponent("Вовремя")+"&input=text&text="+encodeURIComponent(hm(ms,c));
+  const r=compute(st),c=r.c,link=ms=>"shortcuts://run-shortcut?name="+"vovremya"+"&input=text&text="+encodeURIComponent(hm(ms,c));
   const wake=r.wake&&r.wake>Date.now();
   $("alarms").hidden=false;$("alhint").hidden=false;
   $("alWake").hidden=!wake;
