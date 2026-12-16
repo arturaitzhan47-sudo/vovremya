@@ -40,6 +40,10 @@ nav a:hover{opacity:1;background:rgba(255,255,255,.14)}
 /* первый экран */
 .hero{position:relative;color:#fff;background:linear-gradient(180deg,#0f4fa8 0%,var(--sky) 45%,var(--sky2) 100%);padding-top:calc(96px + env(safe-area-inset-top,0px));overflow:hidden}
 .calhint{font-size:14px;opacity:.85;margin:10px 0 0;max-width:34em}
+[hidden]{display:none!important}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+#alarms{margin-top:10px}
+.how.al ol{padding-left:22px;margin:10px 0}.how.al li{margin:7px 0;line-height:1.45}
 .hero .cloud{position:absolute;border-radius:999px;background:#fff;opacity:.16}
 .hero .plane{position:absolute;right:6%;top:78px;width:min(220px,30vw);opacity:.9}
 .hero h1{font-size:clamp(34px,5vw,56px);max-width:13em}
@@ -146,7 +150,7 @@ footer a{color:#fff}
 <body>
 <header><div class="wrap">
   <a class="logo" href="#top"><svg viewBox="0 0 24 24" fill="#fff"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>Вовремя</a>
-  <nav><a href="#timeline">Шкала</a><a href="#weather">Погода</a><a href="#mine">Мои рейсы</a><a href="#how">Как считаем</a></nav>
+  <nav><a href="#timeline">Шкала</a><a href="#weather">Погода</a><a href="#mine">Мои рейсы</a><a href="#alarm">Будильник</a><a href="#how">Как считаем</a></nav>
 </div></header>
 
 <section class="band hero" id="top">
@@ -179,6 +183,11 @@ footer a{color:#fff}
           <button class="btn alt" type="button" id="copy">Скопировать расписание</button>
         </div>
         <p class="calhint" id="calhint" hidden>В календарь добавятся «Подъём» и «Выходить» со звуковым напоминанием — телефон разбудит сам, даже без интернета.</p>
+        <div class="acts" id="alarms" hidden>
+          <a class="btn" id="alWake" href="#">⏰ Будильник на подъём</a>
+          <a class="btn alt" id="alLeave" href="#">🏃 Будильник на выход</a>
+        </div>
+        <p class="calhint" id="alhint" hidden></p>
       </div>
     </div>
   </div>
@@ -205,6 +214,36 @@ footer a{color:#fff}
     <button class="btn" type="button" id="calall">Все рейсы в календарь</button>
   </div>
   <p class="calhint" id="allhint" hidden style="color:inherit">Одной кнопкой: подъём и выход со звуковыми напоминаниями для каждого будущего рейса из списка.</p>
+</div></section>
+
+<section class="band" id="alarm"><div class="wrap">
+  <h2>Настоящий будильник на айфоне</h2>
+  <p class="wsub">Сайт сам не может завести будильник — так устроен айфон. Но это умеет встроенное приложение <b>«Команды»</b>. Настраивается один раз, дальше будильник в «Часах» ставится сам: громкий, звонит даже в беззвучном режиме, с кнопкой «Отложить». Нужен iOS 17 или новее.</p>
+  <div class="how al">
+    <div><h3>1. Кнопка «Будильник» на сайте</h3>
+      <p>Нажала кнопку — в «Часах» появился будильник на нужное время. Ставь <b>накануне</b> рейса: будильник знает только время, без даты.</p>
+      <ol>
+        <li>Открой приложение <b>«Команды»</b> → вкладка «Команды» → <b>«+»</b> вверху.</li>
+        <li>Нажми на название сверху → «Переименовать» → напиши ровно <b>Вовремя</b>.</li>
+        <li>В поиске действий найди <b>«Создать будильник»</b> (раздел «Часы») и добавь.</li>
+        <li>В действии нажми на время → выбери <b>«Входные данные команды»</b>.</li>
+        <li>Если команда попросит, разреши получать текст: «Получать: Текст». Подпись будильника можно написать <b>Вовремя ✈️</b>.</li>
+        <li>Нажми «Готово». Всё — теперь кнопки «⏰ Будильник на подъём» и «🏃 Будильник на выход» на сайте работают. В первый раз айфон спросит разрешение — нажми «Разрешить всегда».</li>
+      </ol>
+    </div>
+    <div><h3>2. Полный автомат каждый вечер</h3>
+      <p>Добавила рейсы в календарь кнопкой «Все рейсы в календарь» — и каждый вечер в 20:00 айфон сам ставит будильники на завтра. Ничего нажимать не надо.</p>
+      <ol>
+        <li>«Команды» → вкладка <b>«Автоматизация»</b> → <b>«+»</b> → <b>«Время суток»</b>.</li>
+        <li>Время <b>20:00</b>, повтор <b>«Ежедневно»</b>, ниже выбери <b>«Запускать сразу»</b> → «Далее» → «Новая пустая автоматизация».</li>
+        <li>Добавь действие <b>«Найти события Календаря»</b>. Нажми «Добавить фильтр»: <b>Название — содержит — Подъём</b>. Ещё фильтр: <b>Дата начала — в следующие — 1 дн.</b></li>
+        <li>Добавь <b>«Повторить с каждым»</b> (оно возьмёт найденные события).</li>
+        <li>Внутрь повтора перетащи <b>«Создать будильник»</b>. Время → нажми и выбери <b>«Объект повтора»</b>, затем в нём <b>«Дата начала»</b>. Подпись → «Объект повтора» → <b>«Название»</b>.</li>
+        <li>Нажми «Готово». Чтобы будил ещё и на выход — повтори шаги 3–5 с фильтром <b>Название содержит «Выходить»</b> (в той же автоматизации, ниже).</li>
+      </ol>
+      <p>Проверка: добавь любой рейс на завтра в календарь и в «Автоматизации» нажми на неё → ▶ запустить. В «Часах» должен появиться будильник.</p>
+    </div>
+  </div>
 </div></section>
 
 <section class="band" id="how"><div class="wrap">
@@ -318,6 +357,21 @@ function draw(){
     pts.map(([n,ms,hot],i)=>`<div class="pt ${hot?"h":""}" style="left:${pc(ms)}%"></div><div class="lb ${i%2?"d":"u"}" style="left:${Math.min(94,Math.max(6,pc(ms)))}%"><b>${hm(ms,c)}</b>${n}</div>`).join("")+
     (now>a&&now<b?`<div class="now" style="left:${pc(now)}%" title="Сейчас"></div>`:"");
   weather();
+  alarmBtns();
+}
+
+/* будильник через «Команды»: shortcuts://run-shortcut?name=Вовремя&input=text&text=06:45 */
+function alarmBtns(){
+  if(window.claude)return;
+  const r=compute(st),c=r.c,link=ms=>"shortcuts://run-shortcut?name="+encodeURIComponent("Вовремя")+"&input=text&text="+encodeURIComponent(hm(ms,c));
+  const wake=r.wake&&r.wake>Date.now();
+  $("alarms").hidden=false;$("alhint").hidden=false;
+  $("alWake").hidden=!wake;
+  if(wake){$("alWake").href=link(r.wake);$("alWake").textContent=`⏰ Будильник на ${hm(r.wake,c)}`;}
+  $("alLeave").href=link(r.leave);$("alLeave").textContent=`🏃 Будильник на выход ${hm(r.leave,c)}`;
+  const hrs=(r.leave-Date.now())/H, far=hrs>24;
+  $("alhint").innerHTML=(far?`⚠️ Рейс больше чем через сутки — будильник ставится только на время, без даты. Нажми кнопку <b>накануне</b> или настрой автомат. `:"Ставит настоящий будильник в «Часах». ")+`<a href="#alarm" style="color:inherit">Как настроить (один раз)</a>`;
+  if(c[2]!==5||off(c,r.dep)!==5)$("alhint").innerHTML+=" Время — местное для города вылета: если телефон в другом поясе, проверь будильник.";
 }
 
 /* погода в городе прилёта: Open-Meteo, запасной путь — поиск Claude */
