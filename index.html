@@ -185,7 +185,7 @@ footer a{color:#fff}
         <span class="kind" id="kind"></span>
         <div class="q">Брифинг до вылета</div><div class="seg" id="brief"></div>
         <div class="q">Дорога до аэропорта</div><div class="seg" id="road"></div>
-        <div class="q">Будить до выхода</div><div class="seg" id="wake"></div>
+        <div class="q">Сколько нужно времени, чтобы собраться?</div><div class="seg" id="wake"></div>
         <div class="q">Поездка <span>— посчитаю день возвращения</span></div><div class="seg" id="trip"></div>
       </div>
       <div>
@@ -391,7 +391,7 @@ const store=()=>{try{localStorage.setItem("vyezd.flights",JSON.stringify(saved))
 
 const opts=["a","k","s"].map(g=>`<optgroup label="${GROUPS[g]}">`+C.filter(c=>c[4]===g).map(c=>`<option value="${c[0]}">${c[0]} (${c[1]})</option>`).join("")+"</optgroup>").join("");
 $("from").innerHTML=opts;$("to").innerHTML=opts;
-const sets={brief:[30,60,75,90,105,120,150],road:[20,30,40,45,60,90],wake:[0,30,60,90,120,150,180],trip:[0,1,2,3,5,7,10,14]};
+const sets={brief:[90,120],road:[40,60,90],wake:[0,30,60,90,120,150,180],trip:[0,1,2,3,5,7,10,14]};
 const lab={brief:dur,road:dur,wake:m=>m?dur(m):"не будить",trip:d=>d?d+" дн.":"оборот"};
 const briefOf=f=>f.brief??(isKZ(f.from)&&isKZ(f.to)?90:120);
 
