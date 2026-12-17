@@ -179,7 +179,7 @@ footer a{color:#fff}
         <div class="two">
           <label class="f">Откуда<select id="from"></select></label>
           <label class="f">Куда<select id="to"></select></label>
-          <label class="f">Дата вылета (UTC)<input type="date" id="date"></label>
+          <label class="f">Дата вылета<input type="date" id="date"></label>
           <label class="f">Время вылета (UTC)<input type="time" id="time"></label>
         </div>
         <span class="kind" id="kind"></span>
@@ -263,7 +263,7 @@ footer a{color:#fff}
 <section class="band" id="how"><div class="wrap">
   <h2>Как считаем</h2>
   <div class="how">
-    <div><h3>Вылет</h3><p>Дату и время вылета вводишь по UTC, как в расписании. Сайт сам переводит в местное время города вылета — летнее время Европы и Египта учтено.</p></div>
+    <div><h3>Вылет</h3><p>Дата вылета — обычная, а время вводишь по UTC, как в расписании. Сайт сам переводит в местное время города вылета — летнее время Европы и Египта учтено.</p></div>
     <div><h3>Брифинг</h3><p>Внутренние рейсы — за 1:30, международные — за 2:00. Можно выбрать своё.</p></div>
     <div><h3>Дорога</h3><p>От брифинга отнимаем время в пути — это и есть момент выхода из дома.</p></div>
     <div><h3>Подъём и сон</h3><p>Подъём — за выбранное время до выхода. Если он ночью или рано утром, советуем лечь за 8 часов.</p></div>
@@ -386,11 +386,14 @@ function toUTC(c,date,time){
   return naive-off(c,naive-off(c,naive)*H)*H;
 }
 
+const utcMs=(date,time)=>{const[y,m,d]=date.split("-").map(Number),[h,mi]=time.split(":").map(Number);return Date.UTC(y,m-1,d,h,mi);};
+/* дата — местная, время — UTC: подбираем UTC-день, чтобы местная дата совпала */
+const depOf=(c,date,time)=>{let ms=utcMs(date,time);const l=loc(ms,c),[y,m,d]=date.split("-").map(Number);return ms+Math.round((Date.UTC(y,m-1,d)-Date.UTC(l.getUTCFullYear(),l.getUTCMonth(),l.getUTCDate()))/864e5)*864e5;};
 const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;};
-let st={from:"Астана",to:"Алматы",date:tomorrow(),time:"02:40",utc:1,brief:null,road:40,wake:180,trip:null};
+let st={from:"Астана",to:"Алматы",date:tomorrow(),time:"02:40",utc:2,brief:null,road:40,wake:180,trip:null};
 let saved=[];try{saved=JSON.parse(localStorage.getItem("vyezd.flights")||"[]");}catch(e){}
 /* старые рейсы были в местном времени — переводим в UTC */
-saved=saved.map(f=>{if(f.utc)return f;const d=new Date(toUTC(city(f.from),f.date,f.time));return{...f,date:`${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())}`,time:`${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`,utc:1};});
+saved=saved.map(f=>{if(f.utc===2)return f;const c=city(f.from),dep=f.utc?utcMs(f.date,f.time):toUTC(c,f.date,f.time),l=loc(dep,c),u=new Date(dep);return{...f,date:`${l.getUTCFullYear()}-${p2(l.getUTCMonth()+1)}-${p2(l.getUTCDate())}`,time:`${p2(u.getUTCHours())}:${p2(u.getUTCMinutes())}`,utc:2};});
 try{localStorage.setItem("vyezd.flights",JSON.stringify(saved));}catch(e){}
 const store=()=>{try{localStorage.setItem("vyezd.flights",JSON.stringify(saved));}catch(e){}};
 
@@ -400,9 +403,8 @@ const sets={brief:[90,120],road:[40,60,90],wake:[0,30,60,90,120,150,180],trip:[0
 const lab={brief:dur,road:dur,wake:m=>m?dur(m):"не будить",trip:d=>d?d+" дн.":"оборот"};
 const briefOf=f=>f.brief??(isKZ(f.from)&&isKZ(f.to)?90:120);
 
-const utcMs=(date,time)=>{const[y,m,d]=date.split("-").map(Number),[h,mi]=time.split(":").map(Number);return Date.UTC(y,m-1,d,h,mi);};
 function compute(f){
-  const c=city(f.from),dep=f.utc?utcMs(f.date,f.time):toUTC(c,f.date,f.time),brief=briefOf(f);
+  const c=city(f.from),dep=f.utc===2?depOf(c,f.date,f.time):f.utc?utcMs(f.date,f.time):toUTC(c,f.date,f.time),brief=briefOf(f);
   const bri=dep-brief*M,leave=bri-f.road*M,wake=f.wake?leave-f.wake*M:null;
   let bed=null;if(wake){const w=loc(wake,c).getUTCHours();if(w<10||w>=22)bed=wake-8*H;}
   return{c,dep,brief,bri,leave,wake,bed};
