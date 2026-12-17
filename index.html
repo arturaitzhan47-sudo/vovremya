@@ -119,7 +119,9 @@ select:focus,input:focus{border-color:var(--sky);outline:none}
 .cd span{color:var(--sky)}.cd.late span{color:var(--hot)}
 
 /* погода */
-.wsub{color:var(--dim);margin:-12px 0 20px}
+.wsub{color:var(--dim);margin:0 0 20px}
+.wpick{display:grid;gap:6px;max-width:420px;margin:-8px 0 14px;font-weight:600;font-size:14px;color:var(--dim)}
+.wpick select{color:var(--ink,inherit);font-weight:500}
 .days{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
 .day{background:var(--soft);border-radius:18px;padding:14px 16px;display:grid;gap:2px}
 .day.dep{background:var(--sky);color:#fff}
@@ -215,6 +217,7 @@ footer a{color:#fff}
 
 <section class="band" id="weather"><div class="wrap">
   <h2 id="wTitle">Погода</h2>
+  <label class="wpick">Город<select id="wCity"></select></label>
   <p class="wsub" id="wSub"></p>
   <div class="days" id="days"></div>
   <p class="wadv" id="wAdv"></p>
@@ -501,9 +504,9 @@ function wRange(){
 }
 function wShow(list,src){
   /* list: [{date,max,min,icon,text,rain}] */
-  const dep=wRange()[0];
+  const dep=wCity?null:wRange()[0],today=iso(new Date(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())));
   $("days").innerHTML=list.map(x=>{const d=new Date(x.date+"T00:00:00Z");
-    return`<div class="day ${x.date===dep?"dep":""}"><small>${x.date===dep?"день вылета":esc(dm(d))}</small>${ICON[x.icon]||ICON.cloud}<b>${Math.round(x.max)}°<i> / ${Math.round(x.min)}°</i></b><span>${esc(x.text)}${x.rain!=null&&x.rain>=30?`, осадки ${Math.round(x.rain)}%`:""}</span></div>`;}).join("");
+    return`<div class="day ${x.date===dep?"dep":""}"><small>${x.date===dep?"день вылета":wCity&&x.date===today?"сегодня":esc(dm(d))}</small>${ICON[x.icon]||ICON.cloud}<b>${Math.round(x.max)}°<i> / ${Math.round(x.min)}°</i></b><span>${esc(x.text)}${x.rain!=null&&x.rain>=30?`, осадки ${Math.round(x.rain)}%`:""}</span></div>`;}).join("");
   const mx=Math.max(...list.map(x=>x.max)),mn=Math.min(...list.map(x=>x.min)),take=[];
   if(list.some(x=>x.icon==="rain"||x.icon==="storm"||(x.rain||0)>=50))take.push("зонт или дождевик");
   if(list.some(x=>x.icon==="snow"))take.push("непромокаемую обувь");
@@ -514,15 +517,22 @@ function wShow(list,src){
 }
 function wMsg(t,btn){$("days").innerHTML="";$("wAdv").textContent=t;$("wSrc").innerHTML="";if(btn)$("wSrc").append(btn);}
 
+let wCity="";
+function wDays(){if(!wCity)return wRange();const n=new Date(),a=[];for(let i=0;i<7;i++)a.push(iso(new Date(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()+i))));return a;}
+function wFill(){
+  const o=`<option value="">✈ Куда летит — ${st.to}</option>`+["a","k","s"].map(g=>`<optgroup label="${GROUPS[g]}">`+C.filter(c=>c[4]===g&&GEO[c[0]]).map(c=>`<option value="${c[0]}">${c[0]}</option>`).join("")+"</optgroup>").join("");
+  $("wCity").innerHTML=o;$("wCity").value=wCity;
+}
 async function weather(force){
-  if(!st.date||!st.time)return;
-  const days=wRange(),key=st.to+days[0]+days.length;
+  wFill();
+  if(!wCity&&(!st.date||!st.time))return;
+  const wc=wCity||st.to,days=wDays(),key=wc+"|"+(wCity?"c":"f")+days[0]+days.length;
   if(key===wKey&&!force)return;wKey=key;const seq=++wSeq;
-  $("wTitle").textContent="Погода: "+st.to;
-  $("wSub").textContent=days.length>1?`С дня вылета на ${days.length} ${days.length<5?"дня":"дней"}${st.trip==null?" — выбери длину поездки, чтобы увидеть весь срок":""}.`:"В день вылета.";
+  $("wTitle").textContent="Погода: "+wc;
+  $("wSub").textContent=wCity?"Прогноз на 7 дней, начиная с сегодня.":days.length>1?`С дня вылета на ${days.length} ${days.length<5?"дня":"дней"}${st.trip==null?" — выбери длину поездки, чтобы увидеть весь срок":""}.`:"В день вылета.";
   const today=new Date(),lim=new Date(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()+15));
   if(days[0]>iso(lim)){wMsg("Прогноз появится за 16 дней до вылета.");return;}
-  const last=days.filter(d=>d<=iso(lim)).pop(),g=GEO[st.to];
+  const last=days.filter(d=>d<=iso(lim)).pop(),g=GEO[wc];
   wMsg("Загружаю прогноз…");
   try{
     const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),6000);
@@ -544,7 +554,7 @@ async function weather(force){
 async function wSearch(days,last,seq,sample){
   wMsg("Ищу прогноз…");
   try{
-    const city=st.to;
+    const city=wCity||st.to;
     const ans=await sample.json(`Найди прогноз погоды для города ${city} на даты с ${days[0]} по ${last} включительно. Ответь только JSON: {"days":[{"date":"YYYY-MM-DD","max":число °C,"min":число °C,"kind":"sun|part|cloud|rain|snow|storm|fog","text":"2-3 слова по-русски","rain":вероятность осадков в % или null}],"sources":[{"title":"...","url":"https://..."}]}. Если на какой-то день прогноза нет — пропусти его.`,{webSearch:true,modelTier:"quick"});
     if(seq!==wSeq)return;
     const list=(ans&&Array.isArray(ans.days)?ans.days:[]).filter(x=>x&&typeof x.max==="number"&&typeof x.min==="number").map(x=>({date:String(x.date),max:x.max,min:x.min,icon:ICON[x.kind]?x.kind:"cloud",text:String(x.text||""),rain:typeof x.rain==="number"?x.rain:null}));
@@ -573,6 +583,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.x!=null){saved.splice(+b.dataset.x,1);store();list();}
 });
 ["from","to","date","time"].forEach(k=>$(k).addEventListener("input",e=>{st[k]=e.target.value;if(k==="from"||k==="to")st.brief=null;draw();}));
+$("wCity").addEventListener("change",e=>{wCity=e.target.value;weather();});
 $("save").addEventListener("click",()=>{saved.push({...st});store();list();$("save").textContent="Сохранено ✓";setTimeout(()=>$("save").textContent="Сохранить рейс",1500);});
 $("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(text);$("copy").textContent="Скопировано ✓";}catch(e){$("copy").textContent="Не получилось";}setTimeout(()=>$("copy").textContent="Скопировать расписание",1500);});
 setInterval(draw,30000);
