@@ -179,8 +179,8 @@ footer a{color:#fff}
         <div class="two">
           <label class="f">Откуда<select id="from"></select></label>
           <label class="f">Куда<select id="to"></select></label>
-          <label class="f">Дата вылета<input type="date" id="date"></label>
-          <label class="f">Время (местное)<input type="time" id="time"></label>
+          <label class="f">Дата вылета (UTC)<input type="date" id="date"></label>
+          <label class="f">Время вылета (UTC)<input type="time" id="time"></label>
         </div>
         <span class="kind" id="kind"></span>
         <div class="q">Брифинг до вылета</div><div class="seg" id="brief"></div>
@@ -263,7 +263,7 @@ footer a{color:#fff}
 <section class="band" id="how"><div class="wrap">
   <h2>Как считаем</h2>
   <div class="how">
-    <div><h3>Вылет</h3><p>Время вылета берём местное, по часовому поясу города вылета — летнее время Европы и Египта учтено.</p></div>
+    <div><h3>Вылет</h3><p>Дату и время вылета вводишь по UTC, как в расписании. Сайт сам переводит в местное время города вылета — летнее время Европы и Египта учтено.</p></div>
     <div><h3>Брифинг</h3><p>Внутренние рейсы — за 1:30, международные — за 2:00. Можно выбрать своё.</p></div>
     <div><h3>Дорога</h3><p>От брифинга отнимаем время в пути — это и есть момент выхода из дома.</p></div>
     <div><h3>Подъём и сон</h3><p>Подъём — за выбранное время до выхода. Если он ночью или рано утром, советуем лечь за 8 часов.</p></div>
@@ -387,8 +387,11 @@ function toUTC(c,date,time){
 }
 
 const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;};
-let st={from:"Астана",to:"Алматы",date:tomorrow(),time:"07:40",brief:null,road:40,wake:180,trip:null};
+let st={from:"Астана",to:"Алматы",date:tomorrow(),time:"02:40",utc:1,brief:null,road:40,wake:180,trip:null};
 let saved=[];try{saved=JSON.parse(localStorage.getItem("vyezd.flights")||"[]");}catch(e){}
+/* старые рейсы были в местном времени — переводим в UTC */
+saved=saved.map(f=>{if(f.utc)return f;const d=new Date(toUTC(city(f.from),f.date,f.time));return{...f,date:`${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())}`,time:`${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`,utc:1};});
+try{localStorage.setItem("vyezd.flights",JSON.stringify(saved));}catch(e){}
 const store=()=>{try{localStorage.setItem("vyezd.flights",JSON.stringify(saved));}catch(e){}};
 
 const opts=["a","k","s"].map(g=>`<optgroup label="${GROUPS[g]}">`+C.filter(c=>c[4]===g).map(c=>`<option value="${c[0]}">${c[0]} (${c[1]})</option>`).join("")+"</optgroup>").join("");
@@ -397,8 +400,9 @@ const sets={brief:[90,120],road:[40,60,90],wake:[0,30,60,90,120,150,180],trip:[0
 const lab={brief:dur,road:dur,wake:m=>m?dur(m):"не будить",trip:d=>d?d+" дн.":"оборот"};
 const briefOf=f=>f.brief??(isKZ(f.from)&&isKZ(f.to)?90:120);
 
+const utcMs=(date,time)=>{const[y,m,d]=date.split("-").map(Number),[h,mi]=time.split(":").map(Number);return Date.UTC(y,m-1,d,h,mi);};
 function compute(f){
-  const c=city(f.from),dep=toUTC(c,f.date,f.time),brief=briefOf(f);
+  const c=city(f.from),dep=f.utc?utcMs(f.date,f.time):toUTC(c,f.date,f.time),brief=briefOf(f);
   const bri=dep-brief*M,leave=bri-f.road*M,wake=f.wake?leave-f.wake*M:null;
   let bed=null;if(wake){const w=loc(wake,c).getUTCHours();if(w<10||w>=22)bed=wake-8*H;}
   return{c,dep,brief,bri,leave,wake,bed};
@@ -413,7 +417,7 @@ function draw(){
   for(const k in sets)$(k).innerHTML=sets[k].map(v=>`<button type="button" data-k="${k}" data-v="${v}" class="${(k==="brief"?briefOf(st):st[k])===v?"on":""}" aria-pressed="${(k==="brief"?briefOf(st):st[k])===v}">${lab[k](v)}</button>`).join("");
   if(!st.date||!st.time){$("pass").innerHTML=`<div class="main"><p>Укажи дату и время вылета.</p></div>`;return;}
   const r=compute(st),c=r.c,to=city(st.to),o=off(c,r.dep);
-  const extra=[];
+  const extra=[`Вылет ${st.time} UTC = ${day(r.dep,c)} ${hm(r.dep,c)} по местному (${st.from}, ${tz(o)}).`];
   if(o!==5){const a=city("Астана");extra.push(`Время местное, ${tz(o)}. По Астане: ${r.wake?"подъём "+hm(r.wake,a)+", ":""}выход ${hm(r.leave,a)}.`);}
   if(st.trip!=null){const b=loc(r.dep,c);b.setUTCDate(b.getUTCDate()+st.trip);extra.push(st.trip?`Возвращение — ${dm(b)}, через ${st.trip} ${st.trip===1?"день":st.trip<5?"дня":"дней"}.`:"Оборот — домой в тот же день.");}
   if(r.bed)extra.push(`Лечь спать: ${day(r.bed,c)} до ${hm(r.bed,c)}.`);
