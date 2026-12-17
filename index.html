@@ -200,7 +200,7 @@ footer a{color:#fff}
           <a class="btn" id="alWake" href="#">⏰ Будильник на подъём</a>
           <a class="btn alt" id="alLeave" href="#">🏃 Будильник на выход</a>
         </div>
-        <div id="alNbox" hidden style="margin-top:12px"><div class="q" style="margin-top:0">Сколько будильников на подъём (каждые 10 мин)</div><div class="seg" id="alN"></div></div>
+        <div id="alNbox" hidden style="margin-top:12px"><div class="q" style="margin-top:0">Сколько будильников на подъём (первый — за 10 мин до подъёма, дальше каждые 10 мин)</div><div class="seg" id="alN"></div></div>
         <p class="calhint" id="alhint" hidden></p>
       </div>
     </div>
@@ -454,12 +454,12 @@ function alarmBtns(){
   if(window.claude)return;
   const r=compute(st),c=r.c,link=list=>"shortcuts://run-shortcut?name="+"vovremya"+"&input=text&text="+encodeURIComponent(list.map(ms=>hm(ms,c)).join(","));
   const wake=r.wake&&r.wake>Date.now();
-  let n=+(localStorage.getItem("vyezd.alarmN")||3);
+  let n=+(localStorage.getItem("vyezd.alarmN2")||4);
   $("alarms").hidden=false;$("alhint").hidden=false;$("alNbox").hidden=!wake;
-  $("alN").innerHTML=[1,2,3,5].map(v=>`<button type="button" data-an="${v}" class="${v===n?"on":""}" aria-pressed="${v===n}">${v}</button>`).join("");
+  $("alN").innerHTML=[1,2,3,4,5].map(v=>`<button type="button" data-an="${v}" class="${v===n?"on":""}" aria-pressed="${v===n}">${v}</button>`).join("");
   $("alWake").hidden=!wake;
   if(wake){
-    const times=Array.from({length:n},(_,i)=>r.wake+i*10*M);
+    const times=Array.from({length:n},(_,i)=>r.wake+(i-(n>1?1:0))*10*M);
     $("alWake").href=link(times);
     $("alWake").textContent=n>1?`⏰ Подъём: ${times.map(t=>hm(t,c)).join(", ")}`:`⏰ Подъём в ${hm(r.wake,c)}`;
   }
@@ -563,7 +563,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.k){const k=b.dataset.k,v=+b.dataset.v;st[k]=(k==="trip"&&st.trip===v)?null:v;draw();}
   if(b.dataset.o!=null){st={...saved[b.dataset.o]};draw();scrollTo({top:0,behavior:"smooth"});}
-  if(b.dataset.an){try{localStorage.setItem("vyezd.alarmN",b.dataset.an);}catch(e){}alarmBtns();}
+  if(b.dataset.an){try{localStorage.setItem("vyezd.alarmN2",b.dataset.an);}catch(e){}alarmBtns();}
   if(b.dataset.x!=null){saved.splice(+b.dataset.x,1);store();list();}
 });
 ["from","to","date","time"].forEach(k=>$(k).addEventListener("input",e=>{st[k]=e.target.value;if(k==="from"||k==="to")st.brief=null;draw();}));
