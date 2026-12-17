@@ -611,10 +611,21 @@ function flightEvents(f,now){
 }
 const ics=flights=>["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Vovremya//RU","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:Вовремя",...flights.flatMap(f=>flightEvents(f,Date.now())),"END:VCALENDAR"].join("\r\n");
 function openIcs(data,name){
-  if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){
-    location.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(data);
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  const blob=new Blob([data],{type:"text/calendar;charset=utf-8"}),url=URL.createObjectURL(blob);
+  if(ios){
+    /* iOS: data:-ссылки Safari больше не открывает. Открываем файл .ics как blob — Safari покажет «Добавить все» в Календарь */
+    location.href=url;
+    setTimeout(()=>{if(!document.hidden){
+      const tip="Если окно Календаря не появилось: открой сайт в Safari (не с иконки на экране «Домой») и нажми ещё раз.";
+      if(navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:"text/calendar"})]})){
+        if(confirm(tip+"\n\nИли нажми «ОК» — отправлю файл через «Поделиться»: выбери «Сохранить в Файлы», потом открой его там.")){
+          navigator.share({files:[new File([blob],name,{type:"text/calendar"})]}).catch(()=>{});
+        }
+      }else alert(tip);
+    }},2500);
   }else{
-    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/calendar"}));a.download=name;document.body.append(a);a.click();a.remove();
+    const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
   }
 }
 if(!inClaude){
